@@ -717,7 +717,7 @@ document.addEventListener('pointerdown',e=>{
 
 const KEY='workout_program_v3';
 const BLANK=()=>({plan:[[],[],[],[],[],[],[]],log:{},snap:{},prs:{},notes:[],
-  planner:{days:[[],[],[],[],[],[],[]],todo:[],daily:[]},rlog:{},water:{goal:8,log:{}},counters:[],session:{}});
+  planner:{days:[[],[],[],[],[],[],[]],todo:[],daily:[]},rlog:{},water:{goal:8,log:{}},counters:[],session:{},done:{}});
 /* Never let damaged storage white-screen the app. If the saved data cannot be
    parsed we keep a copy under a rescue key (so nothing is silently destroyed)
    and start from a clean slate instead of throwing. */
@@ -822,6 +822,8 @@ if(typeof db.session.date!=='string'){
   db.session=ks.length?{day:+ks[0],date:todayKey()}:{};
 }
 if(db.session.date!==todayKey()||!Number.isInteger(db.session.day)||db.session.day<-1||db.session.day>6)db.session={};
+if(!db.done||typeof db.done!=='object'||Array.isArray(db.done))db.done={};
+Object.keys(db.done).forEach(k=>{if(db.done[k]!==true||!/^\d{4}-\d{2}-\d{2}$/.test(k))delete db.done[k];});
 
 /* The week grid only lets TODAY collect ticks. Inside a day page the date
    picker rules (dayTarget): any past date may be caught up — v24. */
@@ -911,6 +913,10 @@ function freezeDay(k,items){  // called the first time a set is ticked on day k
 }
 // A day counts for the streak ONLY if every set of every exercise planned for that weekday is checked.
 function dayDone(k){
+  /* v27: finishing 100% of any workout pins the day — a stray tick elsewhere
+     can no longer cancel the streak you earned. Older dates fall back to
+     the classic every-touched-set rule below. */
+  if(db.done&&db.done[k]===true)return true;
   const L=db.log[k]; if(!L)return false;
   const items=planFor(k);
   if(!items.length)return false;                 // rest day / empty plan -> not a streak day
@@ -1154,7 +1160,8 @@ exList.addEventListener('click',e=>{
           more?`Set ${d2} of ${n2} done`:`${ex.name} finished ✔`,
           'rest');
       }
-      if(allDone){SFX.record();if(navigator.vibrate)navigator.vibrate([25,60,25,60,45]);
+      if(allDone){(db.done||(db.done={}))[tk]=true;save();SFX.record();
+        if(navigator.vibrate)navigator.vibrate([25,60,25,60,45]);
         setTimeout(()=>toast('🔥 Day complete! Streak: '+streaks().cur+' day(s)'),80);}
       else arr.every(Boolean)?SFX.complete():SFX.check();
     } else SFX.uncheck();
@@ -1245,6 +1252,8 @@ fileIn.onchange=ev=>{const f=ev.target.files[0];if(!f)return;const r=new FileRea
       db.session=ks.length?{day:+ks[0],date:todayKey()}:{};
     }
     if(db.session.date!==todayKey()||!Number.isInteger(db.session.day)||db.session.day<-1||db.session.day>6)db.session={};
+    if(!db.done||typeof db.done!=='object'||Array.isArray(db.done))db.done={};
+    Object.keys(db.done).forEach(k=>{if(db.done[k]!==true||!/^\d{4}-\d{2}-\d{2}$/.test(k))delete db.done[k];});
     if(!Array.isArray(db.notes))db.notes=[];
     if(!db.snap||typeof db.snap!=='object')db.snap={};
     if(!db.prs||typeof db.prs!=='object')db.prs={};
@@ -1735,7 +1744,7 @@ let armLog=false,armAll=false;
 resetLog.onclick=()=>{
   if(!armLog){armLog=true;resetLog.textContent='🔄 Tap again to reset progress';SFX.error();
     clearTimeout(resetLog.t);resetLog.t=setTimeout(()=>{armLog=false;resetLog.textContent='🔄 Reset progress & streaks only';},3200);return;}
-  db.log={};db.snap={};db.rlog={};db.water.log={};db.counters.forEach(c=>{c.marks={};c.t=null;});db.session={};
+  db.log={};db.snap={};db.rlog={};db.water.log={};db.counters.forEach(c=>{c.marks={};c.t=null;});db.session={};db.done={};
   armLog=false;resetLog.textContent='🔄 Reset progress & streaks only';
   save();SFX.delete();toast('🔄 Progress and streaks cleared');
 };
@@ -2233,7 +2242,7 @@ todoClear.onclick=()=>{
 
 bindNag();paintNag();
 gcSnapshots();
-const BUILD='v26 • 2026-09-20';
+const BUILD='v27 • 2026-09-20';
 try{
   buildTag.textContent='Build '+BUILD;
   // Show only the file name, never the whole URL (preview links are huge tokens).
@@ -2247,5 +2256,5 @@ console.log('%cWorkout Tracker — Build '+BUILD+' — single file, no external 
 tick();setInterval(tick,1000);renderWeek();checkBackupNag();
 if(dbRecovered) setTimeout(()=>toast('⚠️ Saved data was unreadable — started fresh. A copy was kept.'),700);
 </script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a44912f119afbb2e',t:'MTc5MTAwMDM4NA=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</body>
 </html>
